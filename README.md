@@ -127,7 +127,7 @@ Your key looks like this:
 your_api_key
 ```
 
-> 💡 Keep this key private. Never paste it into a public GitHub repository.
+
 
 **Step 5 — Note your region**
 
