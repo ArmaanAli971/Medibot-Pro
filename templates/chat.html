@@ -1,0 +1,1262 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>MediBot Pro</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <link rel="stylesheet" href="/static/style.css"/>
+
+  <style>
+    /* ── Emergency button pulse ─────────────────────────── */
+    #emergencyLocBtn { animation: pulse-red 1.8s ease-in-out infinite; }
+    @keyframes pulse-red {
+      0%,100% { box-shadow: 0 0 0 0 rgba(220,53,69,.55); }
+      50%      { box-shadow: 0 0 0 7px rgba(220,53,69,0); }
+    }
+
+    /* ── Hospital cards ──────────────────────────────────── */
+    .hospital-card {
+      border:1px solid #dee2e6; border-radius:10px;
+      padding:12px 14px; margin-bottom:10px;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .hospital-card:hover { border-color:#dc3545; box-shadow:0 2px 8px rgba(220,53,69,.15); }
+    .hospital-card .dist-badge {
+      font-size:11px; padding:2px 8px; border-radius:20px;
+      background:#fff3cd; color:#856404; border:1px solid #ffc107; white-space:nowrap;
+    }
+    .hospital-card .emergency-badge {
+      font-size:10px; padding:2px 6px; border-radius:20px;
+      background:#f8d7da; color:#842029; border:1px solid #f5c2c7;
+    }
+    .hospital-card .hosp-name { font-weight:600; font-size:14px; }
+    .hospital-card .hosp-meta { font-size:12px; color:#6c757d; }
+    .map-link-btn { font-size:12px; padding:3px 10px; border-radius:6px; }
+    .travel-row { font-size:11px; color:#6c757d; margin-top:4px; display:flex; gap:12px; }
+    .travel-row span { display:flex; align-items:center; gap:3px; }
+    .hosp-filter-btn {
+      font-size:12px; padding:3px 12px; border-radius:20px;
+      border:1px solid #dee2e6; background:transparent; cursor:pointer; transition:all .15s;
+    }
+    .hosp-filter-btn.active { background:#dc3545; border-color:#dc3545; color:#fff; }
+    [data-bs-theme="dark"] .hosp-filter-btn { border-color:#495057; color:#adb5bd; }
+    [data-bs-theme="dark"] .hosp-filter-btn.active { color:#fff; }
+    #hospLoadingOverlay {
+      display:none; flex-direction:column; align-items:center;
+      justify-content:center; padding:30px 0; gap:12px; color:#6c757d; font-size:14px;
+    }
+    #hospError { display:none; }
+
+    /* ── First-aid panel ─────────────────────────────────── */
+    .first-aid-panel {
+      background:#fff3cd; border:1px solid #ffc107; border-radius:10px;
+      padding:10px 14px; margin-top:10px; text-align:left; max-width:440px; width:100%;
+    }
+    .first-aid-panel ol { margin:6px 0 0; padding-left:18px; font-size:13px; }
+    .emerg-hosp-list { text-align:left; width:100%; max-width:440px; margin-top:10px; }
+    .emerg-hosp-item {
+      background:#fff; border:1px solid #f5c2c7; border-radius:8px;
+      padding:8px 12px; margin-bottom:6px;
+      display:flex; justify-content:space-between; align-items:center; font-size:13px;
+    }
+    .emerg-hosp-item .eh-name { font-weight:600; color:#333; }
+    .emerg-hosp-item .eh-dist { color:#dc3545; font-weight:600; font-size:12px; }
+
+    /* ── Medicine cards ──────────────────────────────────── */
+    .med-card {
+      border:1px solid #dee2e6; border-radius:10px;
+      padding:12px 14px; margin-bottom:8px; font-size:13px;
+    }
+    .med-card.otc   { border-left:4px solid #198754; }
+    .med-card.rx    { border-left:4px solid #dc3545; }
+    .med-card.home  { border-left:4px solid #ffc107; }
+    .med-name { font-weight:600; font-size:14px; }
+    .med-tag  {
+      font-size:10px; padding:2px 7px; border-radius:20px;
+      display:inline-block; margin-left:6px; vertical-align:middle;
+    }
+    .med-tag.otc  { background:#d1e7dd; color:#0a3622; }
+    .med-tag.rx   { background:#f8d7da; color:#58151c; }
+    .med-disclaimer {
+      background:#fff3cd; border:1px solid #ffc107; border-radius:8px;
+      padding:8px 12px; font-size:12px; color:#664d03; margin-top:10px;
+    }
+    .med-section-title {
+      font-size:12px; font-weight:600; letter-spacing:.05em;
+      text-transform:uppercase; color:#6c757d; margin:12px 0 6px;
+    }
+    #medLoadingOverlay {
+      display:none; flex-direction:column; align-items:center;
+      gap:10px; padding:20px 0; color:#6c757d; font-size:14px;
+    }
+    #medError { display:none; }
+
+    /* ── Voice recording states ──────────────────────────── */
+    #voiceBtn.recording     { color:#dc3545 !important; }
+    #voiceBtn.listening     { color:#0d6efd !important; }
+    .interim-text {
+      font-size:12px; color:#6c757d; font-style:italic;
+      padding:2px 8px; min-height:18px;
+    }
+    .lang-detect-badge {
+      font-size:10px; padding:1px 7px; border-radius:20px; vertical-align:middle;
+      background:var(--bs-info-bg-subtle); color:var(--bs-info-text-emphasis);
+      border:1px solid var(--bs-info-border-subtle);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Disclaimer toast ─────────────────────────────────────────────────── -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index:9999">
+  <div id="disclaimerToast" class="toast align-items-center text-bg-warning border-0" data-bs-autohide="false">
+    <div class="d-flex">
+      <div class="toast-body small">
+        <i class="bi bi-shield-exclamation me-1"></i>
+        <strong>Disclaimer:</strong> MediBot Pro is for informational purposes only. Always consult a qualified doctor.
+      </div>
+      <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════
+     HOSPITAL MODAL
+════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="hospitalModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title"><i class="bi bi-hospital-fill me-2"></i>Nearby Hospitals &amp; Clinics</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body pb-2">
+        <div class="alert alert-danger d-flex align-items-center gap-3 mb-3 py-2">
+          <i class="bi bi-telephone-fill fs-4 flex-shrink-0"></i>
+          <div class="flex-grow-1">
+            <strong>Life-threatening emergency? Call now:</strong><br>
+            <a href="tel:112" class="fs-5 fw-bold text-danger text-decoration-none">112</a> &nbsp;|&nbsp;
+            <a href="tel:108" class="fs-5 fw-bold text-danger text-decoration-none">108</a>
+            <span class="text-muted small"> (Ambulance)</span> &nbsp;|&nbsp;
+            <a href="tel:911" class="fs-5 fw-bold text-danger text-decoration-none">911</a>
+          </div>
+          <a href="tel:108" class="btn btn-sm btn-danger flex-shrink-0 fw-bold">
+            <i class="bi bi-telephone-fill me-1"></i>Call 108
+          </a>
+        </div>
+        <div class="d-flex gap-2 mb-3 flex-wrap">
+          <button class="btn btn-sm btn-danger fw-semibold" id="sosShareBtn">
+            <i class="bi bi-broadcast me-1"></i>SOS — Share My Location
+          </button>
+          <button class="btn btn-sm btn-outline-secondary" id="copyLocationBtn">
+            <i class="bi bi-clipboard-fill me-1"></i>Copy GPS
+          </button>
+          <input type="text" id="sosNameInput" class="form-control form-control-sm"
+                 placeholder="Your name (for SOS message)" style="max-width:200px">
+        </div>
+        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+          <span class="small fw-semibold text-secondary">Radius:</span>
+          <button class="btn btn-sm btn-outline-secondary radius-btn active" data-km="3">3 km</button>
+          <button class="btn btn-sm btn-outline-secondary radius-btn" data-km="5">5 km</button>
+          <button class="btn btn-sm btn-outline-secondary radius-btn" data-km="10">10 km</button>
+          <button class="btn btn-sm btn-danger ms-auto" id="retryLocBtn">
+            <i class="bi bi-geo-alt-fill me-1"></i>Refresh
+          </button>
+        </div>
+        <div class="d-flex gap-2 mb-3 flex-wrap">
+          <span class="small fw-semibold text-secondary align-self-center">Filter:</span>
+          <button class="hosp-filter-btn active" data-filter="all">All</button>
+          <button class="hosp-filter-btn" data-filter="hospital">Hospitals</button>
+          <button class="hosp-filter-btn" data-filter="clinic">Clinics</button>
+          <button class="hosp-filter-btn" data-filter="pharmacy">Pharmacy</button>
+          <button class="hosp-filter-btn" data-filter="emergency">24h Emergency</button>
+        </div>
+        <div id="hospLoadingOverlay" style="display:flex">
+          <div class="spinner-border text-danger" role="status"></div>
+          <span id="hospLoadingText">Getting your location...</span>
+        </div>
+        <div id="hospError" class="alert alert-warning">
+          <i class="bi bi-exclamation-triangle me-2"></i><span id="hospErrorText"></span>
+        </div>
+        <div id="hospResults"></div>
+        <p class="small text-secondary mt-2 mb-0">
+          <i class="bi bi-map me-1"></i>Data: <strong>OpenStreetMap</strong>. Always call ahead before visiting.
+        </p>
+      </div>
+      <div class="modal-footer py-2">
+        <small class="text-secondary me-auto">
+          <i class="bi bi-shield-check me-1"></i>Location used only for this search — never stored.
+        </small>
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════
+     MEDICINE SUGGESTIONS MODAL
+════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="medicineModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white">
+        <h5 class="modal-title"><i class="bi bi-capsule-pill me-2"></i>Medicine Suggestions</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-warning d-flex gap-2 py-2 mb-3">
+          <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1"></i>
+          <div class="small">
+            <strong>Important:</strong> These suggestions are AI-generated for informational purposes only.
+            <strong>Do NOT take any medicine without consulting a qualified doctor.</strong>
+            Self-medication can be dangerous.
+          </div>
+        </div>
+        <!-- Query input inside modal -->
+        <div class="d-flex gap-2 mb-3">
+          <input type="text" id="medQueryInput" class="form-control"
+                 placeholder="Enter disease or symptoms (e.g. fever and cold, headache, acidity)">
+          <button class="btn btn-success fw-semibold" id="medSearchBtn" style="white-space:nowrap">
+            <i class="bi bi-search me-1"></i>Search
+          </button>
+        </div>
+        <div id="medLoadingOverlay" style="display:flex">
+          <div class="spinner-border text-success" role="status"></div>
+          <span>Searching medical knowledge base...</span>
+        </div>
+        <div id="medError" class="alert alert-danger">
+          <i class="bi bi-exclamation-triangle me-2"></i><span id="medErrorText"></span>
+        </div>
+        <div id="medResults"></div>
+      </div>
+      <div class="modal-footer py-2">
+        <small class="text-secondary me-auto">
+          <i class="bi bi-database me-1"></i>Grounded in medical knowledge base via RAG.
+        </small>
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════
+     MAIN LAYOUT
+════════════════════════════════════════════════════════════════════════ -->
+<div class="container-lg py-3 chat-shell">
+
+  <!-- HEADER -->
+  <header class="header-glass rounded-3 px-3 py-2 d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2">
+      <div class="avatar pulse-ring"><i class="bi bi-activity text-danger fs-5"></i></div>
+      <div>
+        <div class="fw-bold lh-1">MediBot Pro</div>
+        <div class="small text-secondary">RAG · Memory · Vision · Multilingual</div>
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <span class="badge text-bg-success-subtle border border-success-subtle">
+        <i class="bi bi-circle-fill me-1" style="font-size:8px"></i>Online
+      </span>
+      <!-- Emergency button -->
+      <button class="btn btn-sm btn-danger fw-semibold" id="emergencyLocBtn"
+              data-bs-toggle="modal" data-bs-target="#hospitalModal"
+              title="Find nearby hospitals">
+        <i class="bi bi-geo-alt-fill me-1"></i>Find Hospital
+      </button>
+      <!-- Medicine suggestion button -->
+      <button class="btn btn-sm btn-success fw-semibold"
+              data-bs-toggle="modal" data-bs-target="#medicineModal"
+              title="Get medicine suggestions">
+        <i class="bi bi-capsule-pill me-1"></i>Medicines
+      </button>
+      <!-- Language selector — extended -->
+      <select id="langSelect" class="form-select form-select-sm" style="width:auto" title="Language">
+        <option value="auto">🌐 Auto Detect</option>
+        <option value="en-IN">English</option>
+        <option value="hi-IN">हिंदी (Hindi)</option>
+        <option value="mr-IN">मराठी (Marathi)</option>
+        <option value="ta-IN">தமிழ் (Tamil)</option>
+        <option value="te-IN">తెలుగు (Telugu)</option>
+        <option value="bn-IN">বাংলা (Bengali)</option>
+        <option value="kn-IN">ಕನ್ನಡ (Kannada)</option>
+        <option value="gu-IN">ગુજરાતી (Gujarati)</option>
+        <option value="pa-IN">ਪੰਜਾਬੀ (Punjabi)</option>
+      </select>
+      <button class="btn btn-sm btn-outline-secondary" id="exportBtn" title="Export chat">
+        <i class="bi bi-download"></i>
+      </button>
+      <button class="btn btn-sm btn-outline-danger" id="clearMemoryBtn" title="Clear memory">
+        <i class="bi bi-trash3"></i>
+      </button>
+      <button class="btn btn-sm btn-outline-secondary" id="themeToggle" title="Toggle theme">
+        <i class="bi bi-moon-stars" id="themeIcon"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- HEALTH TIP BAR -->
+  <div class="tip-bar rounded-3 px-3 py-2 d-flex align-items-center gap-2 small">
+    <i class="bi bi-lightbulb-fill text-warning flex-shrink-0"></i>
+    <span id="healthTipText" class="text-secondary fst-italic">Loading health tip...</span>
+  </div>
+
+  <!-- CHAT AREA -->
+  <main id="chat" class="chat-scroll d-flex flex-column gap-3">
+    <section class="mx-auto w-100" style="max-width:860px">
+      <div class="card border-0 shadow-soft rounded-xl">
+        <div class="card-body p-4">
+          <h5 class="d-flex align-items-center gap-2 mb-1">
+            <i class="bi bi-heart-pulse text-danger"></i> Welcome to MediBot Pro
+          </h5>
+          <p class="text-secondary small mb-3">
+            Evidence-based medical Q&amp;A with RAG, conversation memory, image analysis, and doctor recommendations.
+            Supports <strong>English, Hindi, Marathi, Tamil, Telugu, Bengali, Kannada</strong> and more.
+            Use <strong class="text-success"><i class="bi bi-capsule-pill"></i> Medicines</strong> for RAG-grounded medicine suggestions
+            and <strong class="text-danger"><i class="bi bi-geo-alt-fill"></i> Find Hospital</strong> in emergencies.
+          </p>
+          <div class="d-flex flex-wrap gap-2">
+            <span class="chip suggestion" data-prompt="What is acromegaly and how is it treated?">Acromegaly</span>
+            <span class="chip suggestion" data-prompt="What are common causes of chest pain?">Chest pain</span>
+            <span class="chip suggestion" data-prompt="How is hypertension diagnosed and managed?">Hypertension</span>
+            <span class="chip suggestion" data-prompt="What are early signs of diabetes?">Diabetes signs</span>
+            <span class="chip suggestion" data-prompt="How does asthma affect breathing?">Asthma</span>
+            <span class="chip suggestion" data-prompt="What causes migraine headaches?">Migraine</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="d-flex align-items-start gap-2">
+      <div class="avatar"><i class="bi bi-robot text-primary"></i></div>
+      <div class="msg msg-bot px-3 py-2">
+        <div class="small text-secondary mb-1">MediBot Pro</div>
+        <div>Hi! Ask me any medical question in <strong>any Indian language</strong> — I auto-detect your script.
+        Tap <span class="badge bg-success"><i class="bi bi-capsule-pill"></i> Medicines</span> for medicine suggestions,
+        or <span class="badge bg-danger"><i class="bi bi-geo-alt-fill"></i> Find Hospital</span> in an emergency.</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- COMPOSER -->
+  <footer class="composer rounded-3 px-3 py-2">
+    <div class="d-flex align-items-end gap-2 mb-1">
+      <div class="flex-grow-1 position-relative">
+        <textarea id="message" class="form-control rounded-3" rows="1"
+          placeholder="Ask a medical question in any language... (Enter = send)"></textarea>
+        <!-- Voice button -->
+        <button class="btn btn-sm btn-link position-absolute end-0 bottom-0 mb-1 me-1 text-secondary"
+                id="voiceBtn" title="Voice input">
+          <i class="bi bi-mic" id="voiceIcon"></i>
+        </button>
+      </div>
+      <button class="btn btn-primary px-3" id="sendBtn"><i class="bi bi-send-fill"></i></button>
+    </div>
+
+    <!-- Interim speech result display -->
+    <div class="interim-text px-2 mb-1" id="interimDisplay"></div>
+
+    <!-- Toolbar -->
+    <div class="d-flex justify-content-between align-items-center small text-secondary mb-2">
+      <div class="d-flex align-items-center gap-2">
+        <span><i class="bi bi-keyboard me-1"></i>Enter = send</span>
+        <span id="detectedLangBadge" class="lang-detect-badge d-none"></span>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input" type="checkbox" id="streamToggle" checked>
+          <label class="form-check-label small" for="streamToggle">Stream</label>
+        </div>
+        <span class="badge text-bg-success-subtle"><i class="bi bi-wifi"></i> Connected</span>
+      </div>
+    </div>
+
+    <!-- Image panel -->
+    <details class="image-panel rounded-2 p-2">
+      <summary class="fw-semibold small cursor-pointer user-select-none">
+        <i class="bi bi-image me-1 text-primary"></i>Image &amp; Report Analysis (GPT-4o-mini)
+      </summary>
+      <div class="mt-2 d-flex flex-column gap-2">
+        <div class="d-flex gap-2">
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="imageMode" id="modeGeneral" value="general" checked>
+            <label class="form-check-label small" for="modeGeneral">General image</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="imageMode" id="modeReport" value="report">
+            <label class="form-check-label small" for="modeReport">
+              <i class="bi bi-file-earmark-medical text-success me-1"></i>Patient report analyzer
+            </label>
+          </div>
+        </div>
+        <div class="d-flex flex-column flex-md-row gap-2">
+          <input type="file" id="imageInput" accept="image/*" class="form-control form-control-sm">
+          <input type="text" id="imageQuestion" class="form-control form-control-sm"
+                 placeholder="Ask about the image..." style="max-width:280px">
+          <button class="btn btn-sm btn-outline-primary" id="sendImageBtn">
+            <i class="bi bi-camera me-1"></i>Analyse
+          </button>
+        </div>
+        <div id="imagePreviewWrap" class="d-none">
+          <img id="imagePreview" src="" alt="preview" style="max-height:100px;border-radius:8px">
+        </div>
+        <p class="small text-secondary mb-0"><i class="bi bi-lock me-1"></i>Images are not stored.</p>
+      </div>
+    </details>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+marked.setOptions({ breaks: true, gfm: true });
+
+// ── Element refs ──────────────────────────────────────────────────────────────
+const chat             = document.getElementById("chat");
+const messageInput     = document.getElementById("message");
+const sendBtn          = document.getElementById("sendBtn");
+const clearMemBtn      = document.getElementById("clearMemoryBtn");
+const exportBtn        = document.getElementById("exportBtn");
+const themeToggle      = document.getElementById("themeToggle");
+const themeIcon        = document.getElementById("themeIcon");
+const streamToggle     = document.getElementById("streamToggle");
+const voiceBtn         = document.getElementById("voiceBtn");
+const voiceIcon        = document.getElementById("voiceIcon");
+const imageInput       = document.getElementById("imageInput");
+const imageQuestion    = document.getElementById("imageQuestion");
+const sendImageBtn     = document.getElementById("sendImageBtn");
+const imagePreview     = document.getElementById("imagePreview");
+const imagePreviewWrap = document.getElementById("imagePreviewWrap");
+const langSelect       = document.getElementById("langSelect");
+const interimDisplay   = document.getElementById("interimDisplay");
+const detectedLangBadge= document.getElementById("detectedLangBadge");
+
+// ── Theme ─────────────────────────────────────────────────────────────────────
+const savedTheme = localStorage.getItem("medibot-theme") || "light";
+document.documentElement.setAttribute("data-bs-theme", savedTheme);
+themeIcon.className = savedTheme === "dark" ? "bi bi-sun" : "bi bi-moon-stars";
+themeToggle.addEventListener("click", () => {
+  const next = document.documentElement.getAttribute("data-bs-theme") === "light" ? "dark" : "light";
+  document.documentElement.setAttribute("data-bs-theme", next);
+  themeIcon.className = next === "dark" ? "bi bi-sun" : "bi bi-moon-stars";
+  localStorage.setItem("medibot-theme", next);
+});
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+new bootstrap.Toast(document.getElementById("disclaimerToast"), { delay: 8000, autohide: true }).show();
+
+// ── Health tip ────────────────────────────────────────────────────────────────
+fetch("/health_tip").then(r => r.json()).then(d => {
+  document.getElementById("healthTipText").textContent = d.tip;
+}).catch(() => {});
+
+// ── Textarea auto-grow ────────────────────────────────────────────────────────
+function autoGrow(el) {
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 200) + "px";
+}
+messageInput.addEventListener("input", () => {
+  autoGrow(messageInput);
+  showScriptBadge(messageInput.value);
+});
+messageInput.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+
+// ── Show detected script badge ────────────────────────────────────────────────
+const SCRIPT_LABELS = {
+  "\u0900\u097F": "हिंदी / मराठी",
+  "\u0B80\u0BFF": "தமிழ்",
+  "\u0C00\u0C7F": "తెలుగు",
+  "\u0C80\u0CFF": "ಕನ್ನಡ",
+  "\u0980\u09FF": "বাংলা",
+  "\u0A80\u0AFF": "ગુજરાતી",
+  "\u0A00\u0A7F": "ਪੰਜਾਬੀ",
+};
+function showScriptBadge(text) {
+  for (const [range, label] of Object.entries(SCRIPT_LABELS)) {
+    const lo = range[0], hi = range[1];
+    if ([...text].some(c => c >= lo && c <= hi)) {
+      detectedLangBadge.textContent = "Detected: " + label;
+      detectedLangBadge.classList.remove("d-none");
+      return;
+    }
+  }
+  detectedLangBadge.classList.add("d-none");
+}
+
+// ── Image preview ─────────────────────────────────────────────────────────────
+imageInput.addEventListener("change", () => {
+  const f = imageInput.files[0];
+  if (!f) { imagePreviewWrap.classList.add("d-none"); return; }
+  imagePreview.src = URL.createObjectURL(f);
+  imagePreviewWrap.classList.remove("d-none");
+});
+
+function esc(str) {
+  return String(str).replace(/[&<>"']/g, m =>
+    ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;" }[m]));
+}
+function scrollBottom() { chat.scrollTop = chat.scrollHeight; }
+
+// ── Bubble builder ────────────────────────────────────────────────────────────
+function bubble({ html, role = "user", msgId = null }) {
+  const wrap = document.createElement("div");
+  wrap.className = "d-flex align-items-start gap-2" + (role === "user" ? " justify-content-end" : "");
+  if (msgId) wrap.dataset.msgId = msgId;
+  if (role === "user") {
+    wrap.innerHTML = `
+      <div class="msg msg-user px-3 py-2">
+        <div class="small opacity-75 mb-1">You</div>
+        <div>${html}</div>
+      </div>
+      <div class="avatar d-none d-sm-grid"><i class="bi bi-person"></i></div>`;
+  } else {
+    const id = msgId || Date.now();
+    wrap.innerHTML = `
+      <div class="avatar"><i class="bi bi-robot text-primary"></i></div>
+      <div class="msg msg-bot px-3 py-2" id="botmsg-${id}">
+        <div class="small text-secondary mb-1 d-flex align-items-center gap-2">
+          MediBot Pro
+          <span class="confidence-badge d-none"></span>
+          <span class="lang-badge d-none badge text-bg-info-subtle border border-info-subtle" style="font-size:10px"></span>
+        </div>
+        <div class="msg-content">${html}</div>
+        <div class="msg-meta mt-2 d-none">
+          <div class="sources-wrap small text-secondary mb-1"></div>
+          <div class="doctor-card d-none mb-2"></div>
+          <div class="followup-chips d-none d-flex flex-wrap gap-1 mb-2"></div>
+          <div class="d-flex gap-1 align-items-center flex-wrap">
+            <button class="btn btn-xs btn-outline-success feedback-up" title="Helpful"><i class="bi bi-hand-thumbs-up"></i></button>
+            <button class="btn btn-xs btn-outline-danger feedback-down" title="Not helpful"><i class="bi bi-hand-thumbs-down"></i></button>
+            <button class="btn btn-xs btn-outline-secondary copy-btn ms-1" title="Copy"><i class="bi bi-clipboard"></i></button>
+            <button class="btn btn-xs btn-outline-success med-suggest-btn ms-1" title="Suggest medicines">
+              <i class="bi bi-capsule-pill me-1"></i>Medicines
+            </button>
+          </div>
+        </div>
+      </div>`;
+  }
+  chat.appendChild(wrap);
+  scrollBottom();
+  return wrap;
+}
+
+function typingBubble() {
+  const wrap = document.createElement("div");
+  wrap.className = "d-flex align-items-start gap-2";
+  wrap.innerHTML = `
+    <div class="avatar"><i class="bi bi-robot text-primary"></i></div>
+    <div class="msg msg-bot px-3 py-2">
+      <div class="small text-secondary mb-1">MediBot Pro</div>
+      <div class="typing"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    </div>`;
+  chat.appendChild(wrap);
+  scrollBottom();
+  return wrap;
+}
+
+// ── Populate metadata ─────────────────────────────────────────────────────────
+function populateMeta(wrapEl, data) {
+  const meta       = wrapEl.querySelector(".msg-meta");
+  const srcWrap    = wrapEl.querySelector(".sources-wrap");
+  const docCard    = wrapEl.querySelector(".doctor-card");
+  const chips      = wrapEl.querySelector(".followup-chips");
+  const confBadge  = wrapEl.querySelector(".confidence-badge");
+  const langBadge  = wrapEl.querySelector(".lang-badge");
+  const msgContent = wrapEl.querySelector(".msg-content");
+  const medBtn     = wrapEl.querySelector(".med-suggest-btn");
+  if (!meta) return;
+  meta.classList.remove("d-none");
+
+  if (data.confidence && confBadge) {
+    confBadge.className = `confidence-badge badge text-bg-${data.confidence.color}-subtle border border-${data.confidence.color}-subtle`;
+    confBadge.style.fontSize = "10px";
+    confBadge.textContent = `${data.confidence.label} confidence`;
+    confBadge.classList.remove("d-none");
+  }
+
+  // Language badge — show detected language
+  const LANG_LABELS = {
+    hindi:"Hindi", marathi:"Marathi", tamil:"Tamil",
+    telugu:"Telugu", bengali:"Bengali", kannada:"Kannada",
+    gujarati:"Gujarati", english:null,
+  };
+  if (data.language && LANG_LABELS[data.language] && langBadge) {
+    langBadge.textContent = LANG_LABELS[data.language];
+    langBadge.classList.remove("d-none");
+  }
+
+  if (data.sources && data.sources.length && srcWrap) {
+    srcWrap.innerHTML = '<i class="bi bi-file-earmark-text me-1"></i>' +
+      data.sources.map(s => `<span class="badge text-bg-light border me-1">${esc(s)}</span>`).join("");
+  }
+  if (data.doctor && docCard) {
+    docCard.className = `doctor-card alert alert-${data.doctor.color} py-2 px-3 d-flex align-items-center gap-2 small`;
+    docCard.innerHTML = `
+      <i class="bi ${esc(data.doctor.icon)} fs-5"></i>
+      <div>
+        <div class="fw-semibold">Recommended Specialist</div>
+        <div>Consider consulting a <strong>${esc(data.doctor.specialist)}</strong> for this condition.</div>
+      </div>`;
+  }
+  if (data.followups && data.followups.length && chips) {
+    chips.classList.remove("d-none");
+    data.followups.forEach(q => {
+      const btn = document.createElement("button");
+      btn.className = "btn btn-sm chip followup-chip";
+      btn.textContent = q;
+      btn.addEventListener("click", () => { messageInput.value = q; autoGrow(messageInput); sendMessage(); });
+      chips.appendChild(btn);
+    });
+  }
+  if (data.emergency) {
+    const msgDiv = wrapEl.querySelector(".msg-bot");
+    if (msgDiv) msgDiv.classList.add("msg-emergency");
+  }
+
+  // Medicine suggest button — opens modal with content pre-filled
+  if (medBtn && msgContent) {
+    medBtn.addEventListener("click", () => {
+      const text = (msgContent.innerText || "").slice(0, 200);
+      document.getElementById("medQueryInput").value = text;
+      new bootstrap.Modal(document.getElementById("medicineModal")).show();
+    });
+  }
+
+  const copyBtn = wrapEl.querySelector(".copy-btn");
+  if (copyBtn && msgContent) {
+    copyBtn.addEventListener("click", () => {
+      navigator.clipboard.writeText(msgContent.innerText || "").then(() => {
+        copyBtn.innerHTML = '<i class="bi bi-clipboard-check text-success"></i>';
+        setTimeout(() => { copyBtn.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 2000);
+      });
+    });
+  }
+  const upBtn = wrapEl.querySelector(".feedback-up");
+  const downBtn = wrapEl.querySelector(".feedback-down");
+  [upBtn, downBtn].forEach(btn => {
+    if (!btn) return;
+    btn.addEventListener("click", () => {
+      const rating = btn.classList.contains("feedback-up") ? "up" : "down";
+      fetch("/feedback", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rating, message: (msgContent?.innerText || "").slice(0, 200) })
+      });
+      if (upBtn) upBtn.disabled = true;
+      if (downBtn) downBtn.disabled = true;
+      btn.classList.add(rating === "up" ? "btn-success" : "btn-danger");
+    });
+  });
+}
+
+// ── Emergency keyword detector ────────────────────────────────────────────────
+function detectEmergencyKeyword(msg) {
+  const keywords = [
+    "chest pain","heart attack","can't breathe","stroke","seizure","unconscious",
+    "not breathing","severe bleeding","overdose","anaphylaxis","suicidal","convulsion"
+  ];
+  return keywords.find(k => msg.toLowerCase().includes(k)) || "";
+}
+
+// ── Send message ──────────────────────────────────────────────────────────────
+sendBtn.addEventListener("click", sendMessage);
+
+async function sendMessage() {
+  const text = messageInput.value.trim();
+  if (!text) return;
+  bubble({ html: esc(text).replace(/\n/g, "<br>"), role: "user" });
+  messageInput.value = "";
+  interimDisplay.textContent = "";
+  autoGrow(messageInput);
+  detectedLangBadge.classList.add("d-none");
+  streamToggle.checked ? await streamRequest(text) : await normalRequest(text);
+}
+
+// Non-streaming
+async function normalRequest(text) {
+  const typing = typingBubble();
+  try {
+    const resp = await fetch("/get", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ msg: text })
+    });
+    const data = await resp.json();
+    typing.remove();
+    if (!resp.ok || data.error) {
+      bubble({ html: `<span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>${esc(data.error || resp.statusText)}</span>`, role: "bot" });
+      return;
+    }
+    if (data.emergency) { showEmergencyAlert(detectEmergencyKeyword(text)); }
+    const wrap = bubble({ html: marked.parse(data.answer || ""), role: "bot", msgId: Date.now() });
+    populateMeta(wrap, data);
+  } catch (err) {
+    typing.remove();
+    bubble({ html: `<span class="text-danger">${esc(String(err))}</span>`, role: "bot" });
+  }
+}
+
+// Streaming (SSE)
+async function streamRequest(text) {
+  const id = Date.now();
+  const typing = typingBubble();
+  let botWrap = null, contentDiv = null, rawTokens = "", meta = {};
+  try {
+    const resp = await fetch("/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ msg: text })
+    });
+    if (!resp.ok) { typing.remove(); bubble({ html: `<span class="text-danger">HTTP ${resp.status}</span>`, role: "bot" }); return; }
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        const payload = line.slice(6).trim();
+        if (payload === "[DONE]") break;
+        let parsed;
+        try { parsed = JSON.parse(payload); } catch { continue; }
+
+        if (parsed.error)  { typing.remove(); bubble({ html: `<span class="text-danger">${esc(parsed.error)}</span>`, role: "bot" }); return; }
+        if (parsed.meta)   { meta = { ...meta, ...parsed.meta }; }
+        if (parsed.emergency) {
+          typing.remove();
+          showEmergencyAlert(detectEmergencyKeyword(text));
+          const w = bubble({ html: marked.parse(parsed.answer || ""), role: "bot", msgId: id });
+          populateMeta(w, { emergency: true, ...meta });
+          return;
+        }
+        if (parsed.token) {
+          if (!botWrap) { typing.remove(); botWrap = bubble({ html: "", role: "bot", msgId: id }); contentDiv = botWrap.querySelector(".msg-content"); }
+          rawTokens += parsed.token;
+          if (contentDiv) { contentDiv.innerHTML = marked.parse(rawTokens); scrollBottom(); }
+        }
+        if (parsed.sources)   { meta.sources   = parsed.sources; }
+        if (parsed.followups) { meta.followups  = parsed.followups; }
+      }
+    }
+    if (botWrap) populateMeta(botWrap, meta);
+    else typing.remove();
+  } catch (err) {
+    typing.remove();
+    bubble({ html: `<span class="text-danger">${esc(String(err))}</span>`, role: "bot" });
+  }
+}
+
+// ── Emergency flash ───────────────────────────────────────────────────────────
+async function showEmergencyAlert(detectedKeyword) {
+  const div = document.createElement("div");
+  div.className = "emergency-flash";
+  div.id = "emergFlash";
+  div.innerHTML = `
+    <div class="emergency-box" style="max-width:460px;width:95%">
+      <i class="bi bi-exclamation-triangle-fill fs-1 text-danger"></i>
+      <h4 class="mt-2 mb-1">Emergency Detected</h4>
+      <p class="mb-3">Call <strong>112</strong> (India) or <strong>108</strong> (Ambulance) immediately.</p>
+      <div class="d-flex gap-2 justify-content-center flex-wrap mb-3">
+        <a href="tel:112" class="btn btn-danger btn-sm fw-bold"><i class="bi bi-telephone-fill me-1"></i>112</a>
+        <a href="tel:108" class="btn btn-danger btn-sm fw-bold"><i class="bi bi-telephone-fill me-1"></i>108 Ambulance</a>
+        <button class="btn btn-outline-danger btn-sm"
+          onclick="document.getElementById('emergencyLocBtn').click();document.getElementById('emergFlash').remove()">
+          <i class="bi bi-geo-alt-fill me-1"></i>Find Hospital
+        </button>
+        <button class="btn btn-outline-secondary btn-sm"
+          onclick="document.getElementById('emergFlash').remove()">Dismiss</button>
+      </div>
+      <div id="firstAidBox"></div>
+      <div id="emergHospBox"></div>
+    </div>`;
+  document.body.appendChild(div);
+
+  if (detectedKeyword) {
+    try {
+      const r = await fetch("/first_aid_tip", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ keyword: detectedKeyword }) });
+      const d = await r.json();
+      if (d.found && d.steps.length) {
+        const box = document.getElementById("firstAidBox");
+        if (box) box.innerHTML = `<div class="first-aid-panel"><strong><i class="bi bi-heart-pulse me-1 text-danger"></i>First Aid — ${esc(d.label)}</strong><ol>${d.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></div>`;
+      }
+    } catch(_) {}
+  }
+  if (cachedUserCoords) {
+    try {
+      const r = await fetch("/nearby_hospitals", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ lat: cachedUserCoords.lat, lon: cachedUserCoords.lon, radius_km: 5, filter: "all" }) });
+      const d = await r.json();
+      const hosps = (d.hospitals || []).slice(0, 3);
+      if (hosps.length) {
+        const box = document.getElementById("emergHospBox");
+        if (box) box.innerHTML = `<div class="emerg-hosp-list"><div class="small fw-semibold text-secondary mb-1"><i class="bi bi-hospital me-1"></i>Nearest hospitals:</div>${hosps.map(h=>`<div class="emerg-hosp-item"><div><div class="eh-name">${esc(h.name)}</div><div style="font-size:11px;color:#6c757d">${esc(h.type)} ${h.drive_min!=null?`· ~${h.drive_min} min drive`:""} ${h.phone?`· <a href="tel:${esc(h.phone)}">${esc(h.phone)}</a>`:""}</div></div><div class="d-flex flex-column align-items-end gap-1"><span class="eh-dist">${h.dist_km} km</span><a href="${esc(h.maps_url)}" target="_blank" rel="noopener" class="btn btn-xs btn-outline-danger" style="font-size:11px;padding:2px 8px"><i class="bi bi-map-fill me-1"></i>Go</a></div></div>`).join("")}</div>`;
+      }
+    } catch(_) {}
+  }
+  setTimeout(() => { if (div.parentNode) div.remove(); }, 20000);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MEDICINE SUGGESTIONS
+// ════════════════════════════════════════════════════════════════════════════
+
+document.getElementById("medSearchBtn").addEventListener("click", async () => {
+  const query = document.getElementById("medQueryInput").value.trim();
+  if (!query) { document.getElementById("medQueryInput").focus(); return; }
+  await fetchMedicines(query);
+});
+
+document.getElementById("medQueryInput").addEventListener("keydown", async e => {
+  if (e.key === "Enter") { e.preventDefault(); document.getElementById("medSearchBtn").click(); }
+});
+
+// Pre-fill query from chat when modal opens normally
+document.getElementById("medicineModal").addEventListener("show.bs.modal", () => {
+  // Pre-fill with last user message if input empty
+  const inputEl = document.getElementById("medQueryInput");
+  if (!inputEl.value.trim()) {
+    const userBubbles = document.querySelectorAll(".msg-user .d-flex > div:first-child, .msg-user > div");
+    // Try last message from chat
+    const msgs = document.querySelectorAll(".msg-user");
+    if (msgs.length) {
+      const last = msgs[msgs.length - 1].querySelector("div:last-child");
+      if (last) inputEl.value = (last.innerText || "").slice(0, 150);
+    }
+  }
+});
+
+async function fetchMedicines(query) {
+  document.getElementById("medLoadingOverlay").style.display = "flex";
+  document.getElementById("medError").style.display = "none";
+  document.getElementById("medResults").innerHTML = "";
+
+  try {
+    const resp = await fetch("/suggest_medicines", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query })
+    });
+    const data = await resp.json();
+    document.getElementById("medLoadingOverlay").style.display = "none";
+
+    if (!resp.ok || data.error) {
+      if (data.emergency) {
+        document.getElementById("medErrorText").textContent = "Emergency condition detected — please call 112 or 108 immediately.";
+      } else {
+        document.getElementById("medErrorText").textContent = data.error || `Error ${resp.status}`;
+      }
+      document.getElementById("medError").style.display = "block";
+      return;
+    }
+
+    if (data.serious) {
+      document.getElementById("medResults").innerHTML = `
+        <div class="alert alert-danger">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i>
+          <strong>${esc(data.condition)}</strong> — ${esc(data.message)}
+        </div>`;
+      return;
+    }
+
+    renderMedicines(data);
+  } catch (err) {
+    document.getElementById("medLoadingOverlay").style.display = "none";
+    document.getElementById("medErrorText").textContent = "Network error: " + String(err);
+    document.getElementById("medError").style.display = "block";
+  }
+}
+
+function renderMedicines(d) {
+  const container = document.getElementById("medResults");
+  container.innerHTML = "";
+
+  // Header
+  const header = document.createElement("div");
+  header.className = "d-flex align-items-center gap-2 mb-3 flex-wrap";
+  header.innerHTML = `
+    <span class="fs-6 fw-semibold">${esc(d.condition || "Results")}</span>
+    <span class="badge text-bg-${d.severity === "Mild" ? "success" : d.severity === "Moderate" ? "warning" : "danger"}-subtle border">
+      ${esc(d.severity || "")}
+    </span>`;
+  container.appendChild(header);
+
+  // OTC medicines
+  if (d.otc_medicines && d.otc_medicines.length) {
+    const title = document.createElement("div");
+    title.className = "med-section-title";
+    title.innerHTML = '<i class="bi bi-bag-check-fill text-success me-1"></i>Over-the-Counter (No Prescription Needed)';
+    container.appendChild(title);
+
+    d.otc_medicines.forEach(m => {
+      const card = document.createElement("div");
+      card.className = "med-card otc";
+      card.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <span class="med-name">${esc(m.name)}</span>
+            <span class="med-tag otc">OTC</span>
+            ${m.brand_example ? `<span class="text-muted" style="font-size:12px"> · e.g. ${esc(m.brand_example)}</span>` : ""}
+          </div>
+        </div>
+        <div style="font-size:13px;margin-top:4px">${esc(m.use)}</div>
+        ${m.note ? `<div class="text-muted" style="font-size:12px;margin-top:3px"><i class="bi bi-info-circle me-1"></i>${esc(m.note)}</div>` : ""}`;
+      container.appendChild(card);
+    });
+  }
+
+  // Prescription medicines
+  if (d.prescription_medicines && d.prescription_medicines.length) {
+    const title = document.createElement("div");
+    title.className = "med-section-title";
+    title.innerHTML = '<i class="bi bi-file-earmark-medical-fill text-danger me-1"></i>Prescription Required (Rx)';
+    container.appendChild(title);
+
+    d.prescription_medicines.forEach(m => {
+      const card = document.createElement("div");
+      card.className = "med-card rx";
+      card.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <span class="med-name">${esc(m.name)}</span>
+            <span class="med-tag rx">Rx — Doctor required</span>
+            ${m.category ? `<span class="text-muted" style="font-size:12px"> · ${esc(m.category)}</span>` : ""}
+          </div>
+        </div>
+        ${m.note ? `<div class="text-muted" style="font-size:12px;margin-top:4px"><i class="bi bi-shield-fill-exclamation me-1 text-danger"></i>${esc(m.note)}</div>` : ""}`;
+      container.appendChild(card);
+    });
+  }
+
+  // Home remedies
+  if (d.home_remedies && d.home_remedies.length) {
+    const title = document.createElement("div");
+    title.className = "med-section-title";
+    title.innerHTML = '<i class="bi bi-house-heart-fill text-warning me-1"></i>Home Remedies & Lifestyle';
+    container.appendChild(title);
+
+    const card = document.createElement("div");
+    card.className = "med-card home";
+    card.innerHTML = d.home_remedies.concat(d.lifestyle_tips || [])
+      .map(r => `<div class="d-flex gap-2 mb-1"><i class="bi bi-check-circle-fill text-success flex-shrink-0 mt-1" style="font-size:12px"></i><span style="font-size:13px">${esc(r)}</span></div>`)
+      .join("");
+    container.appendChild(card);
+  }
+
+  // When to see doctor
+  if (d.when_to_see_doctor) {
+    const alert = document.createElement("div");
+    alert.className = "alert alert-warning d-flex gap-2 py-2 mt-2";
+    alert.innerHTML = `
+      <i class="bi bi-hospital-fill flex-shrink-0 mt-1"></i>
+      <div><strong>When to see a doctor:</strong> ${esc(d.when_to_see_doctor)}</div>`;
+    container.appendChild(alert);
+  }
+
+  // Disclaimer
+  const disc = document.createElement("div");
+  disc.className = "med-disclaimer";
+  disc.innerHTML = `<i class="bi bi-shield-exclamation me-1"></i>${esc(d.disclaimer || "These suggestions are for informational purposes only. Do NOT take any medicine without consulting a qualified doctor.")}`;
+  container.appendChild(disc);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// IMPROVED SPEECH-TO-TEXT
+// ════════════════════════════════════════════════════════════════════════════
+
+// Language code → speech recognition locale
+const LANG_TO_SPEECH = {
+  "auto":  "en-IN",
+  "en-IN": "en-IN",
+  "hi-IN": "hi-IN",
+  "mr-IN": "mr-IN",
+  "ta-IN": "ta-IN",
+  "te-IN": "te-IN",
+  "bn-IN": "bn-IN",
+  "kn-IN": "kn-IN",
+  "gu-IN": "gu-IN",
+  "pa-IN": "pa-IN",
+};
+
+if ("webkitSpeechRecognition" in window || "SpeechRecognition" in window) {
+  const SR  = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const rec = new SR();
+
+  rec.continuous      = false;   // single utterance per tap
+  rec.interimResults  = true;    // show words as you speak
+  rec.maxAlternatives = 1;
+
+  let isRecording = false;
+  let finalTranscript = "";
+
+  function getRecognitionLang() {
+    return LANG_TO_SPEECH[langSelect.value] || "en-IN";
+  }
+
+  // Update language when selector changes
+  langSelect.addEventListener("change", () => {
+    rec.lang = getRecognitionLang();
+  });
+
+  rec.onstart = () => {
+    isRecording = true;
+    finalTranscript = "";
+    voiceIcon.className = "bi bi-mic-fill text-danger";
+    voiceBtn.classList.add("recording");
+    voiceBtn.title = "Recording… tap to stop";
+    interimDisplay.textContent = "🎤 Listening...";
+  };
+
+  rec.onend = () => {
+    isRecording = false;
+    voiceIcon.className = "bi bi-mic";
+    voiceBtn.classList.remove("recording", "listening");
+    voiceBtn.title = "Voice input";
+    interimDisplay.textContent = "";
+    // Place final transcript into input
+    if (finalTranscript.trim()) {
+      messageInput.value = finalTranscript.trim();
+      autoGrow(messageInput);
+      showScriptBadge(messageInput.value);
+    }
+  };
+
+  rec.onresult = (event) => {
+    let interim = "";
+    finalTranscript = "";
+    for (let i = 0; i < event.results.length; i++) {
+      if (event.results[i].isFinal) {
+        finalTranscript += event.results[i][0].transcript;
+      } else {
+        interim += event.results[i][0].transcript;
+      }
+    }
+    // Show interim in display area (not in textarea — avoids confusion)
+    interimDisplay.textContent = interim ? "🎤 " + interim : "";
+    // Show final in textarea progressively
+    if (finalTranscript) {
+      messageInput.value = finalTranscript;
+      autoGrow(messageInput);
+      showScriptBadge(messageInput.value);
+    }
+    // Auto-detect language from speech script and update selector
+    const spoken = finalTranscript + interim;
+    autoSelectLangFromScript(spoken);
+  };
+
+  rec.onerror = (event) => {
+    isRecording = false;
+    voiceIcon.className = "bi bi-mic";
+    voiceBtn.classList.remove("recording", "listening");
+    const msgs = {
+      "no-speech":       "No speech detected. Tap mic and speak clearly.",
+      "audio-capture":   "Microphone not found. Check permissions.",
+      "not-allowed":     "Microphone access denied. Allow in browser settings.",
+      "network":         "Network error. Check your internet connection.",
+      "aborted":         "",
+    };
+    const msg = msgs[event.error] || "Speech recognition error: " + event.error;
+    if (msg) interimDisplay.textContent = "⚠️ " + msg;
+    setTimeout(() => { interimDisplay.textContent = ""; }, 4000);
+  };
+
+  voiceBtn.addEventListener("click", () => {
+    if (isRecording) {
+      rec.stop();
+    } else {
+      rec.lang = getRecognitionLang();
+      try {
+        rec.start();
+      } catch (e) {
+        interimDisplay.textContent = "⚠️ Please wait before starting again.";
+        setTimeout(() => { interimDisplay.textContent = ""; }, 2000);
+      }
+    }
+  });
+
+  // Auto-select language dropdown when script detected in speech
+  function autoSelectLangFromScript(text) {
+    if (langSelect.value !== "auto") return;
+    const ranges = [
+      ["\u0900", "\u097F", "hi-IN"],   // Devanagari
+      ["\u0B80", "\u0BFF", "ta-IN"],   // Tamil
+      ["\u0C00", "\u0C7F", "te-IN"],   // Telugu
+      ["\u0C80", "\u0CFF", "kn-IN"],   // Kannada
+      ["\u0980", "\u09FF", "bn-IN"],   // Bengali
+      ["\u0A80", "\u0AFF", "gu-IN"],   // Gujarati
+      ["\u0A00", "\u0A7F", "pa-IN"],   // Punjabi
+    ];
+    for (const [lo, hi, code] of ranges) {
+      if ([...text].some(c => c >= lo && c <= hi)) {
+        langSelect.value = code;
+        rec.lang = code;
+        break;
+      }
+    }
+  }
+
+} else {
+  voiceBtn.disabled = true;
+  voiceBtn.title = "Voice input not supported in this browser";
+  voiceBtn.style.opacity = "0.4";
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// NEARBY HOSPITAL FINDER (v2)
+// ════════════════════════════════════════════════════════════════════════════
+
+let currentRadiusKm  = 3;
+let currentFilter    = "all";
+let cachedUserCoords = null;
+
+document.querySelectorAll(".radius-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".radius-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentRadiusKm = parseInt(btn.dataset.km);
+    if (cachedUserCoords) fetchHospitals(cachedUserCoords.lat, cachedUserCoords.lon, currentRadiusKm, currentFilter);
+  });
+});
+document.querySelectorAll(".hosp-filter-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".hosp-filter-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentFilter = btn.dataset.filter;
+    if (cachedUserCoords) fetchHospitals(cachedUserCoords.lat, cachedUserCoords.lon, currentRadiusKm, currentFilter);
+  });
+});
+document.getElementById("retryLocBtn").addEventListener("click", () => { cachedUserCoords = null; startHospitalSearch(); });
+document.getElementById("sosShareBtn").addEventListener("click", async () => {
+  if (!cachedUserCoords) { alert("Location not yet acquired. Please wait."); return; }
+  const name = document.getElementById("sosNameInput").value.trim() || "Patient";
+  try {
+    const r = await fetch("/ambulance_sos", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ lat: cachedUserCoords.lat, lon: cachedUserCoords.lon, name }) });
+    const d = await r.json();
+    if (d.whatsapp_url) window.open(d.whatsapp_url, "_blank", "noopener");
+  } catch(e) { alert("Could not open WhatsApp: " + e); }
+});
+document.getElementById("copyLocationBtn").addEventListener("click", () => {
+  if (!cachedUserCoords) { alert("Location not yet acquired."); return; }
+  navigator.clipboard.writeText(`${cachedUserCoords.lat}, ${cachedUserCoords.lon}`).then(() => {
+    const btn = document.getElementById("copyLocationBtn");
+    btn.innerHTML = '<i class="bi bi-clipboard-check me-1 text-success"></i>Copied!';
+    setTimeout(() => { btn.innerHTML = '<i class="bi bi-clipboard-fill me-1"></i>Copy GPS'; }, 2000);
+  });
+});
+document.getElementById("hospitalModal").addEventListener("show.bs.modal", () => {
+  cachedUserCoords ? fetchHospitals(cachedUserCoords.lat, cachedUserCoords.lon, currentRadiusKm, currentFilter) : startHospitalSearch();
+});
+
+function startHospitalSearch() {
+  showHospLoading("Getting your location...");
+  hideHospError(); clearHospResults();
+  if (!navigator.geolocation) { showHospError("Geolocation not supported."); return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => { cachedUserCoords = { lat: pos.coords.latitude, lon: pos.coords.longitude }; fetchHospitals(cachedUserCoords.lat, cachedUserCoords.lon, currentRadiusKm, currentFilter); },
+    err => { hideHospLoading(); showHospError(({ 1:"Permission denied — allow location in browser settings.", 2:"Position unavailable.", 3:"Timed out." }[err.code]) || "Location error."); },
+    { timeout:10000, maximumAge:60000, enableHighAccuracy:true }
+  );
+}
+async function fetchHospitals(lat, lon, radiusKm, filter) {
+  showHospLoading(`Searching within ${radiusKm} km...`);
+  hideHospError(); clearHospResults();
+  try {
+    const resp = await fetch("/nearby_hospitals", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ lat, lon, radius_km: radiusKm, filter }) });
+    const data = await resp.json();
+    hideHospLoading();
+    if (!resp.ok || data.error) { showHospError(data.error || `Error ${resp.status}`); return; }
+    renderHospitals(data.hospitals, radiusKm, filter);
+  } catch(err) { hideHospLoading(); showHospError("Network error: " + String(err)); }
+}
+function renderHospitals(hospitals, radiusKm, filter) {
+  const container = document.getElementById("hospResults");
+  container.innerHTML = "";
+  if (!hospitals || hospitals.length === 0) {
+    container.innerHTML = `<div class="text-center py-4 text-secondary"><i class="bi bi-hospital fs-1 d-block mb-2"></i>No ${filter === "all" ? "facilities" : filter + "s"} found within ${radiusKm} km.<br><small>Try a larger radius or different filter.</small></div>`;
+    return;
+  }
+  const s = document.createElement("div");
+  s.className = "small text-secondary mb-2";
+  s.innerHTML = `<i class="bi bi-check-circle-fill text-success me-1"></i><strong>${hospitals.length}</strong> result${hospitals.length!==1?"s":""} within <strong>${radiusKm} km</strong>.`;
+  container.appendChild(s);
+
+  hospitals.forEach(h => {
+    const card = document.createElement("div");
+    card.className = "hospital-card";
+    card.innerHTML = `
+      <div class="d-flex align-items-start justify-content-between gap-2 flex-wrap">
+        <div class="d-flex align-items-start gap-2 flex-grow-1">
+          <i class="bi ${esc(h.icon)} text-${esc(h.color)} fs-5 mt-1 flex-shrink-0"></i>
+          <div class="flex-grow-1">
+            <div class="hosp-name">${esc(h.name)}${h.emergency?'<span class="emergency-badge ms-1"><i class="bi bi-plus-circle-fill me-1"></i>24h Emergency</span>':""}${h.beds?`<span class="badge text-bg-info-subtle border border-info-subtle ms-1" style="font-size:10px">${esc(h.beds)} beds</span>`:""}</div>
+            <div class="hosp-meta">${esc(h.type)}</div>
+            <div class="hosp-meta mt-1">${h.phone?`<a href="tel:${esc(h.phone)}" class="text-decoration-none text-success me-2"><i class="bi bi-telephone-fill me-1"></i>${esc(h.phone)}</a>`:""}${h.website?`<a href="${esc(h.website)}" target="_blank" rel="noopener" class="text-info me-2"><i class="bi bi-globe me-1"></i>Website</a>`:""}${h.opening_hours?`<span class="text-secondary"><i class="bi bi-clock me-1"></i>${esc(h.opening_hours)}</span>`:""}</div>
+            ${h.address?`<div class="hosp-meta mt-1"><i class="bi bi-geo me-1"></i>${esc(h.address)}</div>`:""}
+            <div class="travel-row"><span><i class="bi bi-person-walking"></i> ~${h.walk_min} min walk</span><span><i class="bi bi-car-front-fill"></i> ~${h.drive_min} min drive</span></div>
+          </div>
+        </div>
+        <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
+          <span class="dist-badge"><i class="bi bi-geo-alt me-1"></i>${h.dist_km} km</span>
+          <a href="${esc(h.maps_url)}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-danger map-link-btn"><i class="bi bi-map-fill me-1"></i>Directions</a>
+          <a href="${esc(h.whatsapp_url)}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success map-link-btn"><i class="bi bi-whatsapp me-1"></i>Share</a>
+          ${h.phone?`<a href="tel:${esc(h.phone)}" class="btn btn-sm btn-success map-link-btn"><i class="bi bi-telephone-fill me-1"></i>Call</a>`:""}
+        </div>
+      </div>`;
+    container.appendChild(card);
+  });
+}
+
+function showHospLoading(msg) { document.getElementById("hospLoadingText").textContent = msg; document.getElementById("hospLoadingOverlay").style.display = "flex"; }
+function hideHospLoading()    { document.getElementById("hospLoadingOverlay").style.display = "none"; }
+function showHospError(msg)   { document.getElementById("hospErrorText").textContent = msg; document.getElementById("hospError").style.display = "block"; }
+function hideHospError()      { document.getElementById("hospError").style.display = "none"; }
+function clearHospResults()   { document.getElementById("hospResults").innerHTML = ""; }
+
+// ════════════════════════════════════════════════════════════════════════════
+// IMAGE Q&A
+// ════════════════════════════════════════════════════════════════════════════
+sendImageBtn.addEventListener("click", async () => {
+  const file     = imageInput.files[0];
+  const question = imageQuestion.value.trim();
+  const mode     = document.querySelector("input[name='imageMode']:checked").value;
+  if (!file) { alert("Please select an image first."); return; }
+  const localUrl = URL.createObjectURL(file);
+  bubble({ html: `${esc(question || (mode==="report"?"Report Analysis":"Image Analysis"))}<br><img src="${localUrl}" style="max-width:180px;border-radius:8px;margin-top:6px">`, role: "user" });
+  const typing = typingBubble();
+  const fd = new FormData();
+  fd.append("image", file); fd.append("question", question); fd.append("mode", mode);
+  try {
+    const resp = await fetch("/upload_image", { method:"POST", body: fd });
+    const data = await resp.json();
+    typing.remove();
+    if (!resp.ok || data.error) { bubble({ html: `<span class="text-danger">${esc(data.error || resp.statusText)}</span>`, role:"bot" }); return; }
+    const wrap = bubble({ html: marked.parse(data.answer || ""), role:"bot", msgId: Date.now() });
+    populateMeta(wrap, { sources:[], confidence: { label:"Vision", color:"info" } });
+  } catch(err) { typing.remove(); bubble({ html: `<span class="text-danger">${esc(String(err))}</span>`, role:"bot" }); }
+  imageInput.value = ""; imagePreviewWrap.classList.add("d-none"); imageQuestion.value = "";
+});
+
+// ── Suggestion chips ───────────────────────────────────────────────────────────
+document.querySelectorAll(".suggestion").forEach(el => {
+  el.addEventListener("click", () => { messageInput.value = el.dataset.prompt; autoGrow(messageInput); sendMessage(); });
+});
+
+// ── Clear memory ───────────────────────────────────────────────────────────────
+clearMemBtn.addEventListener("click", async () => {
+  if (!confirm("Clear chat and reset conversation memory?")) return;
+  await fetch("/clear_memory", { method:"POST" });
+  [...chat.children].slice(2).forEach(n => n.remove());
+});
+
+// ── Export ─────────────────────────────────────────────────────────────────────
+exportBtn.addEventListener("click", () => { window.location.href = "/export_chat"; });
+</script>
+</body>
+</html>
